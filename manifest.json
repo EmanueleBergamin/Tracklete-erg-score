@@ -7,8 +7,12 @@
     "storage"
   ],
   "host_permissions": [
-    "https://*.tracklete.io/*"
+    "https://*.tracklete.io/*",
+    "https://log.concept2.com/*"
   ],
+  "background": {
+    "service_worker": "background.js"
+  },
   "icons": {
     "16": "icon1.png",
     "48": "icon1.png",
@@ -17,7 +21,7 @@
   "content_scripts": [
     {
       "matches": ["https://*.tracklete.io/*"],
-      "js": ["content.js"],
+      "js": ["chart.js", "content.js"],
       "run_at": "document_idle"
     }
   ]

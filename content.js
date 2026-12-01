@@ -383,44 +383,71 @@ async function checkTrackletePage() {
         if (!credsRaw) return;
 
         let token = "";
-        try { token = JSON.parse(credsRaw).access_token; } 
-        catch (e) { return; }
+        let myUserId = null;
+        try {
+            const creds = JSON.parse(credsRaw);
+            token = creds.access_token;
+            myUserId = creds.user_id || creds.id || (creds.user && creds.user.id) || null;
+        } catch (e) {
+            return;
+        }
 
         try {
             const response = await fetch(`https://rowing.tracklete.io/api/crews/${crewId}/events/${eventId}`, {
                 method: 'GET',
-                headers: { 'Authorization': `Token token=${token}`, 'Content-Type': 'application/json' }
+                headers: {
+                    'Authorization': `Token token=${token}`,
+                    'Content-Type': 'application/json'
+                }
             });
 
             if (response.ok) {
                 const eventData = await response.json();
-                try {
-                    const attendee = eventData.attendees[0];
-                    if (attendee && attendee.erg_track && attendee.erg_track.result) {
-                        const concept2Id = attendee.erg_track.result.id;
-                        const concept2UserId = attendee.erg_track.result.user_id;
-                        
-                        chrome.runtime.sendMessage(
-                            { action: "fetchConcept2Data", concept2Id, concept2UserId },
-                            (response) => {
-                                if (response && response.success) {
-                                    const strokeData = parseConcept2CSV(response.data);
-                                    setupEventUI(strokeData);
-                                }
+                const attendees = Array.isArray(eventData.attendees) ? eventData.attendees : [];
+
+                // Match your own Tracklete user ID first; fall back to the first attendee with Concept2 data
+                const attendee =
+                    (myUserId != null
+                        ? attendees.find(a =>
+                            (a.user_id === myUserId || (a.user && a.user.id === myUserId)) &&
+                            a.erg_track &&
+                            a.erg_track.result
+                        )
+                        : null) ||
+                    attendees.find(a => a.erg_track && a.erg_track.result);
+
+                if (attendee && attendee.erg_track && attendee.erg_track.result) {
+                    const concept2Id = attendee.erg_track.result.id;
+                    const concept2UserId = attendee.erg_track.result.user_id;
+
+                    chrome.runtime.sendMessage(
+                        { action: "fetchConcept2Data", concept2Id, concept2UserId },
+                        (bgResponse) => {
+                            if (chrome.runtime.lastError) {
+                                console.error("Extension messaging error:", chrome.runtime.lastError.message);
+                                lastProcessedEventId = null;
+                                return;
                             }
-                        );
-                    } else {
-                        cleanupUI();
-                        lastProcessedEventId = null;
-                    }
-                } catch (e) { console.error("Data parse error:", e); }
+                            if (bgResponse && bgResponse.success) {
+                                const strokeData = parseConcept2CSV(bgResponse.data);
+                                setupEventUI(strokeData);
+                            } else {
+                                console.error("Concept2 fetch failed:", bgResponse?.error);
+                            }
+                        }
+                    );
+                } else {
+                    cleanupUI();
+                    lastProcessedEventId = null;
+                }
             }
-        } catch (error) { console.error("API error:", error); }
-    } else {
-        if (!match) {
+        } catch (error) {
+            console.error("API error:", error);
             lastProcessedEventId = null;
-            cleanupUI();
         }
+    } else {
+        lastProcessedEventId = null;
+        cleanupUI();
     }
 }
 
