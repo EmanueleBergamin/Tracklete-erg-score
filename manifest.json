@@ -1,0 +1,24 @@
+{
+  "manifest_version": 3,
+  "name": "Tracklete Erg Enhancer",
+  "version": "1.0",
+  "description": "Adds power/stroke rate graphs and load calculations to Tracklete.",
+  "permissions": [
+    "storage"
+  ],
+  "host_permissions": [
+    "https://*.tracklete.io/*"
+  ],
+  "icons": {
+    "16": "icon1.png",
+    "48": "icon1.png",
+    "128": "icon1.png"
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://*.tracklete.io/*"],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}
